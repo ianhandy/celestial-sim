@@ -1,162 +1,151 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title data-i18n="app.title">Celestial Mechanics</title>
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
-
-<link rel="stylesheet" href="styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Celestial Mechanics</title>
+  <meta name="description" content="A planet pulls on its star, too. Follow the curved trails, then change one mass to see how every orbit responds.">
+  <link rel="icon" href="site/mark.svg">
+  <link rel="stylesheet" href="site/effects.css">
+  <link rel="stylesheet" href="site/studio.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="site/effects.js"></script>
+  <script defer src="site/studio.js"></script>
+  <script defer src="sim.js"></script>
 </head>
-
 <body>
-<canvas id="canvas">
-  <span data-i18n="errors.canvasUnsupported"></span>
-</canvas>
-
-<div class="topbar">
-  <div class="brand" data-i18n="app.brand">Celestial Mechanics</div>
-  <div class="tagline" data-i18n="app.tagline">n-body · velocity-verlet</div>
-  <div class="spacer"></div>
-  <select id="preset">
-    <option value="binary"     data-i18n="presets.binary">Binary Stars</option>
-    <option value="earthMoon"  data-i18n="presets.earthMoon">Earth-Moon</option>
-    <option value="solar"      data-i18n="presets.solar">Solar System</option>
-    <option value="lagrange"   data-i18n="presets.lagrange">Triangle</option>
-    <option value="pinwheel"   data-i18n="presets.pinwheel">Pinwheel</option>
-  </select>
-  <button id="reset" data-i18n="controls.reset">Reset</button>
-  <button id="playPause" class="primary" data-i18n="controls.pause">Pause</button>
-  <button id="settings-toggle" class="icon" data-i18n-title="controls.toggleStats" title="Toggle diagnostics">⚙</button>
-</div>
-
-<div class="panel" id="panel">
-  <button class="minimize" id="minimize" data-i18n-title="controls.collapsePanel" title="Collapse panel">−</button>
-  <div class="panel-inner">
-
-    <div class="section">
-      <div class="section-head">
-        <div class="section-num" data-i18n="sections.force.number">§1</div>
-        <h2 data-i18n="sections.force.heading">Softened gravitational force</h2>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="restart" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M8 4v6h4V4ZM13 14v6h4v-6Z"/></symbol>
+    <symbol id="enlarge" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="play-icon" viewBox="0 0 24 24"><path d="M6 4 20 12 6 20Z"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+  </svg>
+  <main>
+    <div id="studio">
+      <header>
+        <a class="home" href="https://www.ianhandy.com/#programming" aria-label="Ian Handy, programming"><img src="site/mark.svg" alt=""><span>Ian Handy</span></a>
+        <nav aria-label="Project">
+          <a href="#about">About</a>
+          <div data-fx="dropdown">
+            <button aria-controls="other-sites" aria-expanded="false" aria-label="Projects">Projects <svg aria-hidden="true"><use href="#chevron"/></svg></button>
+            <div id="other-sites">
+              <a href="https://wind.ianhandy.com">Wind Tunnel <svg aria-hidden="true"><use href="#external"/></svg></a>
+              <a href="https://ray.ianhandy.com">Ray Marching <svg aria-hidden="true"><use href="#external"/></svg></a>
+              <a href="https://www.ianhandy.com/#programming">All projects <svg aria-hidden="true"><use href="#external"/></svg></a>
+            </div>
+          </div>
+          <button id="toggle-panel" aria-expanded="false" aria-controls="panel"><svg aria-hidden="true"><use href="#sliders"/></svg> Controls</button>
+        </nav>
+      </header>
+      <div class="cover">
+        <h1>Celestial Mechanics<span>.</span></h1>
+        <div id="stage"><canvas id="canvas" aria-label="Interactive orbital simulation"></canvas></div>
+        <aside id="panel" aria-label="Celestial Mechanics controls" hidden>
+          <div class="slider-row" data-param="G">
+            <label for="G">Gravity</label>
+            <input id="G" type="range" min="0.1" max="3" step="0.01" value="1">
+            <input type="number" aria-label="Gravity value" class="value" step="any" value="1">
+          </div>
+          <div class="slider-row" data-param="eps">
+            <label for="eps">Softening</label>
+            <input id="eps" type="range" min="0.01" max="0.5" step="0.01" value="0.05">
+            <input type="number" aria-label="Softening value" class="value" step="any" value="0.05">
+          </div>
+          <div class="slider-row" data-param="n">
+            <label for="n">Exponent</label>
+            <input id="n" type="range" min="1" max="3" step="0.01" value="2">
+            <input type="number" aria-label="Exponent value" class="value" step="any" value="2">
+          </div>
+          <div class="slider-row" data-param="dt">
+            <label for="dt">Time step</label>
+            <input id="dt" type="range" min="0.001" max="0.05" step="0.001" value="0.01">
+            <input type="number" aria-label="Time step value" class="value" step="any" value="0.01">
+          </div>
+          <div class="slider-row" data-param="speed">
+            <label for="speed">Speed</label>
+            <input id="speed" type="range" min="0.4" max="8" step="0.1" value="1">
+            <input type="number" aria-label="Speed value" class="value" step="any" value="1">
+          </div>
+          <div class="slider-row" data-param="trail">
+            <label for="trail">Trail length</label>
+            <input id="trail" type="range" min="0" max="30" step="0.1" value="8">
+            <input type="number" aria-label="Trail length value" class="value" step="any" value="8">
+          </div>
+          <div class="slider-row" data-param="zoom">
+            <label for="zoom">Zoom</label>
+            <input id="zoom" type="range" min="0.1" max="3" step="0.05" value="1">
+            <input type="number" aria-label="Zoom value" class="value" step="any" value="1">
+          </div>
+          <div class="slider-row" data-param="warp">
+            <label for="warp">Field warp</label>
+            <input id="warp" type="range" min="0" max="10" step="0.05" value="0">
+            <input type="number" aria-label="Field warp value" class="value" step="any" value="0">
+          </div>
+          <details><summary>Body masses</summary><div id="mass-sliders"></div></details>
+          <details id="stats"><summary>Diagnostics</summary>
+            <p>Time <output id="stat-time"></output></p>
+            <p>Energy <output id="stat-energy"></output></p>
+            <p>Energy drift <output id="stat-drift"></output></p>
+            <p>Frames per second <output id="stat-fps"></output></p>
+          </details>
+        </aside>
       </div>
-      <p data-i18n-html="sections.force.body"></p>
-      <div class="formula">
-        \[F \;=\; \htmlClass{tw-G}{G}\,\frac{m_1\,m_2}{\bigl(\,r^{2} + \htmlClass{tw-eps}{\varepsilon}^{2}\,\bigr)^{\htmlClass{tw-n}{n}/2}}\]
-      </div>
-      <div class="legend" id="legend-force"></div>
+      <div class="bar">
+        <div class="steps">
+          <button class="circle" id="prev" title="Previous preset" aria-label="Previous preset"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button class="circle" id="next" title="Next preset" aria-label="Next preset"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <div class="chooser"><select id="preset" aria-label="Preset">
+            <option value="solar">Solar System</option>
+            <option value="binary">Binary stars</option>
+            <option value="earthMoon">Earth and Moon</option>
+            <option value="lagrange">Triangle</option>
+            <option value="pinwheel">Pinwheel</option>
+          </select><svg aria-hidden="true"><use href="#chevron"/></svg></div>
+        </div>
 
-      <div class="slider-group">
-        <div class="slider-row" data-param="G" style="--slider-color: var(--col-G)">
-          <label style="color: var(--col-G)">G<span class="hint" data-i18n="sections.force.hintG">grav. const</span></label>
-          <input type="range" min="0.1" max="3" step="0.01" value="1">
-          <input type="number" class="value" step="any" value="1">
-        </div>
-        <div class="slider-row" data-param="eps" style="--slider-color: var(--col-eps)">
-          <label style="color: var(--col-eps)">ε<span class="hint" data-i18n="sections.force.hintEps">softening</span></label>
-          <input type="range" min="0.01" max="0.5" step="0.01" value="0.05">
-          <input type="number" class="value" step="any" value="0.05">
-        </div>
-        <div class="slider-row" data-param="n" style="--slider-color: var(--col-n)">
-          <label style="color: var(--col-n)">n<span class="hint" data-i18n="sections.force.hintN">exponent</span></label>
-          <input type="range" min="1" max="3" step="0.01" value="2">
-          <input type="number" class="value" step="any" value="2">
+        <div class="tools">
+          <button id="pause" class="circle" title="Pause" aria-label="Pause" data-fx="icon-swap toggle" aria-pressed="false">
+            <svg data-off aria-hidden="true"><use href="#pause-icon"/></svg>
+            <svg data-on aria-hidden="true"><use href="#play-icon"/></svg>
+          </button>
+          <button class="circle" id="reset" title="Reset preset" aria-label="Reset preset"><svg aria-hidden="true"><use href="#restart"/></svg></button>
+          <button class="circle" id="save" title="Save image" aria-label="Save image"><svg aria-hidden="true"><use href="#download"/></svg></button>
+          <button class="circle" id="expand" title="Full view" aria-label="Full view"><svg aria-hidden="true"><use href="#enlarge"/></svg></button>
         </div>
       </div>
-
-      <div class="footnote" data-i18n-html="sections.force.footnote"></div>
     </div>
-
-    <div class="section">
-      <div class="section-head">
-        <div class="section-num" data-i18n="sections.integrator.number">§2</div>
-        <h2 data-i18n="sections.integrator.heading">Velocity-Verlet integration</h2>
+    <section class="note" id="about">
+      <h2>Shared gravity</h2>
+      <p>A planet pulls on its star, too. Follow the curved trails, then change one mass to see how every orbit responds.</p>
+    </section>
+    <details class="reading">
+      <summary>How it works</summary>
+      <div>
+        <article><h3>Gravity</h3><p>Each body pulls on every other body. For a pair separated by a distance r, the force magnitude in this model is</p>
+          <p class="formula"><button data-param-link="G">G</button> m₁ m₂ r ÷ (r² + <button data-param-link="eps">ε</button>²)<sup>(<button data-param-link="n">n</button> + 1) ÷ 2</sup></p>
+          <p>Softening ε limits the force at close range. The exponent n sets how quickly gravity weakens with distance.</p>
+        </article>
+        <article><h3>Time and energy</h3><p>The velocity Verlet method moves each body, recalculates its acceleration, then updates its velocity.</p>
+          <p class="formula">r′ = r + v <button data-param-link="dt">Δt</button> + ½ a Δt²</p>
+          <p class="formula">v′ = v + ½ (a + a′) Δt</p>
+          <p>A shorter time step gives finer motion. The energy diagnostic uses the softened inverse square model with n = 2.</p>
+          <p class="formula">E = ½ Σ m v² − Σ G m₁ m₂ ÷ √(r² + ε²)</p>
+        </article>
+        <article><h3>Reading the orbits</h3><p>Drag the sky to pan. Field warp compresses distances on screen so the inner and outer planets can share a view. Trail length is measured in simulated time.</p>
+          <p>Isaac Newton, <i>Principia</i> (1687). Swope et al., <a href="https://doi.org/10.1063/1.442716">velocity Verlet integration</a> (1982).</p>
+        </article>
       </div>
-      <p data-i18n="sections.integrator.body"></p>
-      <div class="formula">
-        \[r_{\text{new}} = r + v\,\htmlClass{tw-dt}{\Delta t} + \tfrac{1}{2}\,a\,\htmlClass{tw-dt}{\Delta t}^{2}\]
-      </div>
-      <div class="formula">
-        \[v_{\text{new}} = v + \tfrac{1}{2}\,(a + a_{\text{new}})\,\htmlClass{tw-dt}{\Delta t}\]
-      </div>
-
-      <div class="slider-group">
-        <div class="slider-row" data-param="dt" style="--slider-color: var(--col-dt)">
-          <label style="color: var(--col-dt)">Δt<span class="hint" data-i18n="sections.integrator.hintDt">step size</span></label>
-          <input type="range" min="0.001" max="0.05" step="0.001" value="0.01">
-          <input type="number" class="value" step="any" value="0.01">
-        </div>
-        <div class="slider-row" data-param="speed">
-          <label><span class="hint" data-i18n="sections.integrator.hintSpeed">speed</span></label>
-          <input type="range" min="0.4" max="8" step="0.1" value="1">
-          <input type="number" class="value" step="any" value="1">
-        </div>
-      </div>
-      <div class="footnote" data-i18n-html="sections.integrator.footnote"></div>
-    </div>
-
-    <div class="section">
-      <div class="section-head">
-        <div class="section-num" data-i18n="sections.energy.number">§3</div>
-        <h2 data-i18n="sections.energy.heading">Total energy</h2>
-      </div>
-      <p data-i18n="sections.energy.body"></p>
-      <div class="formula">
-        \[E \;=\; \tfrac{1}{2}\sum m\,v^{2} \;-\; \htmlClass{tw-G}{G}\sum_{i\,\lt\,j}\frac{m_i\,m_j}{r_{ij}}\]
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-head">
-        <div class="section-num" data-i18n="sections.masses.number">§4</div>
-        <h2 data-i18n="sections.masses.heading">Body masses</h2>
-      </div>
-      <p data-i18n="sections.masses.body"></p>
-      <div id="mass-sliders" class="slider-group"></div>
-    </div>
-
-    <div class="section">
-      <div class="section-head">
-        <div class="section-num" data-i18n="sections.display.number">§5</div>
-        <h2 data-i18n="sections.display.heading">Display</h2>
-      </div>
-      <div class="slider-group">
-        <div class="slider-row" data-param="trail">
-          <label><span class="hint" data-i18n="sections.display.hintTrail">trail length</span></label>
-          <input type="range" min="0" max="30" step="0.1" value="8">
-          <input type="number" class="value" step="any" value="8">
-        </div>
-        <div class="slider-row" data-param="zoom">
-          <label><span class="hint" data-i18n="sections.display.hintZoom">zoom</span></label>
-          <input type="range" min="0.1" max="3" step="0.05" value="1">
-          <input type="number" class="value" step="any" value="1">
-        </div>
-        <div class="slider-row" data-param="warp">
-          <label><span class="hint" data-i18n="sections.display.hintWarp">field warp</span></label>
-          <input type="range" min="0" max="10" step="0.05" value="0">
-          <input type="number" class="value" step="any" value="0">
-        </div>
-      </div>
-      <div class="footnote" data-i18n-html="sections.display.footnoteWarp"></div>
-    </div>
-
-  </div>
-</div>
-
-<div class="stats" id="stats">
-  <div class="title" data-i18n="stats.title">Diagnostics</div>
-  <div class="stat-row"><span class="k" data-i18n="stats.time">t</span><span class="v" id="stat-time">0.00</span></div>
-  <div class="stat-row"><span class="k" data-i18n="stats.energy">E</span><span class="v" id="stat-energy">...</span></div>
-  <div class="stat-row"><span class="k" data-i18n="stats.drift">ΔE / |E₀|</span><span class="v" id="stat-drift">...</span></div>
-  <div class="stat-row"><span class="k" data-i18n="stats.fps">fps</span><span class="v" id="stat-fps">...</span></div>
-</div>
-
-<script src="sim.js"></script>
+    </details>
+  </main>
+  <footer>
+    <a data-fx="learn" href="https://www.ianhandy.com/">Ian Handy <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a data-fx="learn" href="https://github.com/ianhandy/celestial-sim">Source on GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+  </footer>
 </body>
 </html>

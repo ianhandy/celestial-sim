@@ -1,10 +1,5 @@
-/* =========================================================================
-   STRINGS (i18n)
-   All user-facing text is loaded from strings.json and applied to every node
-   carrying data-i18n / data-i18n-html / data-i18n-title. Math content in
-   .formula blocks is left alone (those are rendered by KaTeX as static
-   LaTeX source, not translatable copy).
-   ========================================================================= */
+// Optional strings for the document title and unnamed bodies. The defaults
+// also work offline and while the translation file loads.
 let STRINGS = {};
 
 async function loadStrings() {
@@ -24,20 +19,7 @@ function t(dotted, fallback = '') {
 }
 
 function applyStrings() {
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    const key = el.getAttribute('data-i18n');
-    const text = t(key, el.textContent);
-    if (el.tagName === 'TITLE') document.title = text;
-    else el.textContent = text;
-  });
-  document.querySelectorAll('[data-i18n-html]').forEach(el => {
-    const key = el.getAttribute('data-i18n-html');
-    el.innerHTML = t(key, el.innerHTML);
-  });
-  document.querySelectorAll('[data-i18n-title]').forEach(el => {
-    const key = el.getAttribute('data-i18n-title');
-    el.title = t(key, el.title);
-  });
+  document.title = t('app.title', document.title);
 }
 
 /* =========================================================================
@@ -182,7 +164,7 @@ const PRESETS = {
     colors: ['#f6c667', '#8a8a8a', '#d4c47c', '#6ba3ff', '#c1440e',
              '#d4a06a', '#e8c97a', '#a8d8e8', '#4060c0'],
     // Auto-applied on load so the preset is usable out of the box.
-    defaults: { warp: 1.5, zoom: 0.6, trail: 5.0, speed: 0.5, dt: 0.005 },
+    defaults: { warp: 1.5, zoom: 1.33, trail: 5.0, speed: 0.5, dt: 0.005 },
   },
   lagrange: {
     bodies: [
@@ -208,7 +190,7 @@ const PRESETS = {
    ========================================================================= */
 let sim;
 let currentPreset = 'binary';
-let paused = false;
+let paused = document.getElementById('pause').getAttribute('aria-pressed') === 'true';
 let trail = [];
 let lastFrame = 0;
 let fps = 60;
@@ -223,60 +205,22 @@ const params = { G: 1.0, eps: 0.05, n: 2.0, dt: 0.01, speed: 1.0, trail: 8.0, zo
 const view = { panX: 0, panY: 0 };
 let pendingSimTime = 0;
 
-async function init() {
-  await loadStrings();
-  applyStrings();
-  loadPreset('binary');
-  renderAllMath();
-  wireUpLatexInteractions();
-  updateLegend();
+function init() {
+  if(location.protocol!=='file:') loadStrings().then(applyStrings);
+  loadPreset('solar');
+  // Show a history of the same integration on the first frame.
+  for(let i=0;i<1000;i++){sim.step();pushTrailSample();}
+  draw();
   requestAnimationFrame(animate);
 }
-
-function renderAllMath() {
-  if (typeof renderMathInElement !== 'function') {
-    // KaTeX auto-render loads async; try again once it has arrived.
-    setTimeout(renderAllMath, 50);
-    return;
-  }
-  renderMathInElement(document.body, {
-    delimiters: [{ left: '\\[', right: '\\]', display: true }],
-    trust: (ctx) => ctx.command === '\\htmlClass',
-    strict: false,
-    throwOnError: false,
-  });
-  // Wire LaTeX interactions again after render replaces the DOM nodes.
-  wireUpLatexInteractions();
-}
-
-function wireUpLatexInteractions() {
-  const classToParam = { 'tw-G': 'G', 'tw-eps': 'eps', 'tw-n': 'n', 'tw-dt': 'dt' };
-  for (const cls in classToParam) {
-    const param = classToParam[cls];
-    document.querySelectorAll('.katex .' + cls).forEach(el => {
-      if (el.dataset.wired === '1') return;
-      el.dataset.wired = '1';
-      el.addEventListener('mouseenter', () => highlightRow(param, true));
-      el.addEventListener('mouseleave', () => highlightRow(param, false));
-      el.addEventListener('click', () => focusRow(param));
-    });
-  }
-}
-
-function highlightRow(param, on) {
-  document.querySelectorAll(`[data-param="${param}"]`).forEach(r => {
-    r.classList.toggle('highlight', on);
-  });
-}
-
-function focusRow(param) {
-  const row = document.querySelector(`[data-param="${param}"]`);
-  if (!row) return;
-  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  row.classList.remove('pulse'); void row.offsetWidth; row.classList.add('pulse');
-  const inp = row.querySelector('input');
-  if (inp) inp.focus();
-}
+document.querySelectorAll('[data-param-link]').forEach(link=>{
+  link.onclick=()=>{
+    const field=document.getElementById(link.dataset.paramLink);
+    if(document.getElementById('panel').hidden) document.getElementById('toggle-panel').click();
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:'center'});
+  };
+});
 
 function loadPreset(name) {
   currentPreset = name;
@@ -289,6 +233,12 @@ function loadPreset(name) {
       syncSliderToParam(k, v);
     }
   }
+  if(!p.defaults) {
+    params.zoom=2.35;
+    params.warp=0;
+    syncSliderToParam('zoom',params.zoom);
+    syncSliderToParam('warp',params.warp);
+  }
   const positions  = p.bodies.map(b => b.pos);
   const velocities = p.bodies.map(b => b.vel);
   const masses     = p.bodies.map(b => b.mass);
@@ -300,7 +250,6 @@ function loadPreset(name) {
   view.panX = 0;
   view.panY = 0;
   rebuildMassSliders();
-  updateLegend();
 }
 
 /* Push a programmatically-set param value back into its slider + number input,
@@ -318,9 +267,10 @@ function rebuildMassSliders() {
   const container = document.getElementById('mass-sliders');
   container.innerHTML = '';
   const preset = PRESETS[currentPreset];
-  const hintTemplate = t('sections.masses.hintBody', 'body {n}');
+  const hintTemplate = t('sections.masses.hintBody', 'Body {n}');
   preset.bodies.forEach((b, i) => {
-    const hint = hintTemplate.replace('{n}', String(i + 1));
+    const names = {solar:['Sun','Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune'],earthMoon:['Earth','Moon']};
+    const hint = names[currentPreset]?.[i] || hintTemplate.replace('{n}', String(i+1));
     // Slider min/max bracket the body's preset mass on a log-ish scale so the
     // slider stays useful across realistic ranges (Sun at ~40, Mercury at ~6e-6).
     // The number input lets the user type any value, including outside this range.
@@ -333,9 +283,9 @@ function rebuildMassSliders() {
     row.dataset.param = 'mass' + i;
     row.style.setProperty('--slider-color', preset.colors[i]);
     row.innerHTML = `
-      <label style="color: ${preset.colors[i]}">m<span class="hint">${hint}</span></label>
-      <input type="range" min="${sliderMin}" max="${sliderMax}" step="${sliderStep}" value="${m}">
-      <input type="number" class="value" step="any" value="${m}">`;
+      <label for="mass-${i}">${hint}</label>
+      <input id="mass-${i}" type="range" min="${sliderMin}" max="${sliderMax}" step="${sliderStep}" value="${m}">
+      <input type="number" aria-label="${hint} mass" class="value" step="any" value="${m}">`;
     const slider = row.querySelector('input[type=range]');
     const num = row.querySelector('input[type=number]');
     function update(raw, source) {
@@ -353,16 +303,6 @@ function rebuildMassSliders() {
   });
 }
 
-function updateLegend() {
-  const el = document.getElementById('legend-force');
-  if (!el) return;
-  el.innerHTML = `
-    <span><span style="color:var(--col-G)">G</span> = <span class="val">${params.G.toFixed(2)}</span></span>
-    <span><span style="color:var(--col-eps)">ε</span> = <span class="val">${params.eps.toFixed(2)}</span></span>
-    <span><span style="color:var(--col-n)">n</span> = <span class="val">${params.n.toFixed(2)}</span></span>
-    <span><span style="color:var(--col-dt)">Δt</span> = <span class="val">${params.dt.toFixed(3)}</span></span>`;
-}
-
 /* Bidirectional slider <-> typable number-input wiring.
    - The slider clamps to its own min/max (browser default).
    - The number input accepts arbitrary values, including outside the slider
@@ -378,7 +318,6 @@ function applyParamValue(param, v) {
     params[param] = v;
     if (sim) sim.setParams(params.G, params.eps, params.n, params.dt);
   }
-  updateLegend();
 }
 
 function wireSliderRow(row) {
@@ -390,7 +329,7 @@ function wireSliderRow(row) {
 
   function update(rawValue, source) {
     const v = parseFloat(rawValue);
-    if (!isFinite(v)) return;
+    if (!isFinite(v) || (param === 'dt' && v <= 0) || (param === 'zoom' && v <= 0)) return;
     if (source !== 'slider' && slider) slider.value = v; // browser clamps to slider min/max
     if (source !== 'number' && num)    num.value    = v;
     applyParamValue(param, v);
@@ -407,24 +346,7 @@ document.querySelectorAll('.slider-row').forEach(wireSliderRow);
 
 document.getElementById('preset').addEventListener('change', e => loadPreset(e.target.value));
 document.getElementById('reset').addEventListener('click', () => loadPreset(currentPreset));
-document.getElementById('playPause').addEventListener('click', () => {
-  paused = !paused;
-  document.getElementById('playPause').textContent =
-    paused ? t('controls.play', 'Play') : t('controls.pause', 'Pause');
-});
-document.getElementById('minimize').addEventListener('click', () => {
-  const panel = document.getElementById('panel');
-  const btn = document.getElementById('minimize');
-  panel.classList.toggle('collapsed');
-  const collapsed = panel.classList.contains('collapsed');
-  btn.textContent = collapsed ? '+' : '−';
-  btn.title = collapsed ? t('controls.expandPanel', 'Expand panel')
-                        : t('controls.collapsePanel', 'Collapse panel');
-});
-
-document.getElementById('settings-toggle').addEventListener('click', () => {
-  document.getElementById('stats').classList.toggle('visible');
-});
+document.getElementById('pause').addEventListener('click', () => { paused = !paused; });
 
 /* =========================================================================
    CANVAS RENDERING
@@ -432,13 +354,16 @@ document.getElementById('settings-toggle').addEventListener('click', () => {
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 
+let width, height;
 function resizeCanvas() {
+  width=canvas.clientWidth;
+  height=canvas.clientHeight;
   const dpr = window.devicePixelRatio || 1;
-  canvas.width  = window.innerWidth  * dpr;
-  canvas.height = window.innerHeight * dpr;
+  canvas.width  = width  * dpr;
+  canvas.height = height * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-window.addEventListener('resize', resizeCanvas);
+new ResizeObserver(resizeCanvas).observe(canvas);
 resizeCanvas();
 
 /* Pan: click-and-drag (or single-finger drag) on the canvas shifts the view.
@@ -476,7 +401,7 @@ canvas.addEventListener('pointercancel', () => {
    to world coordinates so it slides with the camera when the user pans. */
 function drawGravityGrid() {
   if (!sim) return;
-  const W = window.innerWidth, H = window.innerHeight;
+  const W = width, H = height;
   const scale = Math.min(W, H) / 8 * params.zoom;
 
   // World bounds visible on screen, accounting for pan.
@@ -578,15 +503,21 @@ function warpPoint(x, y) {
 }
 
 function worldToScreen(x, y) {
-  const W = window.innerWidth, H = window.innerHeight;
+  const W = width, H = height;
   const scale = Math.min(W, H) / 8 * params.zoom;
   const [wx, wy] = warpPoint(x, y);
   return [W / 2 + wx * scale + view.panX, H / 2 - wy * scale + view.panY];
 }
 
 function draw() {
-  const W = window.innerWidth, H = window.innerHeight;
-  ctx.clearRect(0, 0, W, H);
+  const W = width, H = height;
+  ctx.fillStyle='#070e1e';
+  ctx.fillRect(0,0,W,H);
+  const sky=ctx.createRadialGradient(W*.5,H*.5,0,W*.5,H*.5,H*.56);
+  sky.addColorStop(0,'#162c49');
+  sky.addColorStop(1,'#070e1e');
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,W,H);
 
   drawGravityGrid();
 
